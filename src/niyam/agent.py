@@ -1,5 +1,6 @@
 """Answer questions from the indexed RBI snapshot using local Ollama."""
 import argparse
+from datetime import date
 import json
 import logging
 import os
@@ -161,15 +162,24 @@ def build_agent(retrieve: Callable[[str], list[dict]],
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("question")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("question", nargs="?")
+    action.add_argument("--status", help="Look up an exact circular number without generation")
+    parser.add_argument("--as-of", type=date.fromisoformat)
+    parser.add_argument("--no-rerank", action="store_true")
     args = parser.parse_args()
     if not INDEX.exists():
         parser.error("Run uv run python -m niyam.search --build first.")
-    agent = build_agent(retrieve_with_context(Search()))
-    try:
-        result = agent.invoke({"question": args.question})
-    except requests.RequestException as exc:
-        parser.error(f"Check Ollama and the installed model with ollama list. {exc}")
+    search = Search(args.as_of, not args.no_rerank)
+    if args.status is not None:
+        print(f"Snapshot check as of {search.as_of}")
+        result = search.status(args.status)
+    else:
+        agent = build_agent(retrieve_with_context(search))
+        try:
+            result = agent.invoke({"question": args.question})
+        except requests.RequestException as exc:
+            parser.error(f"Check Ollama and the installed model with ollama list. {exc}")
     print(result["answer"])
     if result["citations"]:
         print("\nSources from the local snapshot")

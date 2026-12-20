@@ -8,15 +8,15 @@ import requests
 from tokenizers import Tokenizer
 
 REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
-URL = f"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/{REVISION}"
+MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
-def asset(name: str) -> Path:
-    path = Path.home() / ".cache/niyam" / REVISION / name
+def asset(name: str, model: str = MODEL, revision: str = REVISION) -> Path:
+    path = Path.home() / ".cache/niyam" / revision / name
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         logging.info("Downloading %s", name)
-        response = requests.get(f"{URL}/{name}", timeout=120)
+        response = requests.get(f"https://huggingface.co/{model}/resolve/{revision}/{name}", timeout=120)
         response.raise_for_status()
         temp = path.with_suffix(".part")
         temp.write_bytes(response.content)

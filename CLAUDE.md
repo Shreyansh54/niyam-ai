@@ -8,11 +8,11 @@ India regulations with paragraph-level citations.
 1. Collect original RBI documents.
 2. Chunk documents and build hybrid search with BM25 and vectors.
 3. Build a LangGraph agent with citations.
-4. Build an evaluation set and measure accuracy with RAGAS (current step).
-5. Add reranking and handle superseded circulars.
+4. Build an evaluation set and measure accuracy with RAGAS.
+5. Add reranking and handle superseded circulars (current step).
 6. Add an MCP server, Langfuse tracking, and deployment.
 
-Keep implementation limited to steps 1 through 4.
+Keep implementation limited to steps 1 through 5.
 
 ## Coding rules
 

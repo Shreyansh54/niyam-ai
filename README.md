@@ -37,7 +37,7 @@ Search builds BM25 in memory and combines the top 50 lexical and cosine
 hits using reciprocal rank fusion (constant 60).
 
 `Search().query(text)` in `niyam.search` returns the original CSV fields,
-text, block kind, position, optional printed label, chunk ID and fusion score.
+text, block kind, position, optional printed label, chunk ID and ranking score.
 IDs use RBI notification ID and one-based reading order within the saved
 body, including table rows and front matter. Positions are local locators,
 not official paragraph numbers. Search excludes exact title repeats, initial
@@ -63,7 +63,7 @@ one concise answer with an excerpt and source link or abstains.
 The local snapshot can be out of date. Source dates are listing dates.
 Citation checks cover IDs, quoted text, numeric values and selected rate names.
 They cannot prove that a paraphrase captures every condition. Check the linked
-document for context. This step does not resolve superseded circulars.
+document for context and check the repeal coverage below.
 
 For negations and competing spelled-out limits the agent displays the indexed
 passage directly to preserve qualifications. Use the final `answer` and
@@ -86,3 +86,33 @@ uv run --group eval python -m unittest discover -s tests -v
 ```
 
 See [evaluation notes](eval/README.md) for the rubric, baseline and limitations.
+
+## Step 5 reranking and explicit repeals
+
+The agent and search CLI rerank the best 20 hybrid candidates (more if
+requested) with a pinned quantized `cross-encoder/ms-marco-MiniLM-L6-v2`.
+First use downloads the model to the same local cache. Table rows include
+their inferred column header for scoring. The returned score is a raw model
+logit. Use `--no-rerank` to keep the original reciprocal rank fusion scores.
+No index rebuild is needed.
+
+```sh
+uv run python -m niyam.agent --status 'RBI/DOR/2025-26/269'
+uv run python -m niyam.search --status 'DOR.CRE.REC.225/07-03-006/2025-26' --as-of 2026-12-15
+uv run python -m niyam.agent --as-of 2026-12-04 "What is the new repo rate?"
+```
+
+Both CLIs accept an exact superseded reference via `--status`, including
+the date for reused A.P. numbers. This bypasses LLM generation. The default
+cutoff is the latest listing date in the index. Earlier cutoffs exclude later
+listings. Later dates project only known repeals. These commands never fetch
+new circulars or establish current legal validity.
+
+Before retrieval, remove a document only when a reviewed, effective whole
+repeal matches its circular number or a matching departmental ID in its first
+block. Immediate rules use the listing date. Partial and phased repeals and
+unreviewed new notices require manual review and do not hide a whole document.
+See `src/niyam/supersession.py` for reviewed commencement provisions. The
+filter does not reconstruct amendments or check every provision's commencement.
+Missing links mean unknown status. The 50 documents contain 154 references to
+152 distinct earlier identifiers, none of which is itself in the index.

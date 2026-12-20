@@ -52,3 +52,26 @@ rows contribute to reviewed accuracy. Review the denominator before comparison.
 
 RAGAS 0.4's ID-based metrics emit deprecation warnings. The evaluation dependency
 is pinned below 0.5 and isolated in the optional eval group.
+
+## Step 5 comparison
+
+[Step 5 predictions](step5.jsonl) use the same model, questions and snapshot
+with the top 20 hybrid candidates reranked by the MiniLM cross-encoder.
+Replay with `uv run --group eval python scripts/evaluate.py --replay eval/step5.jsonl`.
+
+| Measure | Step 4 | Step 5 |
+|---|---:|---:|
+| Reviewed accuracy | 16/20 | 17/20 |
+| Answerable questions correct and cited | 12/16 | 13/16 |
+| Unsupported questions declined | 4/4 | 4/4 |
+| Hit@1 | 14/16 | 16/16 |
+| Hit@5 | 16/16 | 16/16 |
+| RAGAS ID precision / recall | 0.225 / 1.000 | 0.225 / 1.000 |
+| Semantic similarity on answered cases | 0.704 | 0.714 |
+
+I compared displayed answers with the reviewed baseline and checked changes
+against the reference passages. Cases 02 and 03 improved. Case 10 regressed
+to an abstention. Cases 09 and 12 remained abstentions. All three had the
+right passage first. The set was used to refine table context during development.
+This is a single run on a small, reused set. No indexed document was removed
+by the repeal filter, so these scores do not measure its effectiveness.
