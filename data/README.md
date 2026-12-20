@@ -59,3 +59,20 @@ dates. Two older documents, 13203 and 12765, had no verified listing date.
 `date_flag` records missing listings or a difference over seven days.
 The legacy `date` field uses the listing date, falling back to the issue date
 when necessary.
+
+## Citation text
+
+Run `uv run --locked python scripts/prepare_dataset.py` from the repository
+root to regenerate the derived files offline from the enriched metadata and
+saved HTML. The original one-off fetch script writes the old CSV schema, so
+running it against this snapshot would overwrite the enriched metadata.
+
+Each UTF-8 file in `processed/text/` follows document order, retaining
+section headings, original labels and annexes. Whitespace is normalized.
+Ordered lists render the HTML marker style and restart where the source
+restarts. Bracketed superscripts distinguish notes from numerical limits.
+Table cells are separated by pipes. Layout, menus, letterhead and sign-offs
+are removed. During text review I also found a partial revocation of the
+Shahdara lead-bank assignment (8228) in 13746. This brings the ledger to
+159 links including four partial revocations. The ledger covers identified
+repeals and withdrawals, not all amendments or references.
