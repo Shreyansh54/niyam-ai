@@ -48,3 +48,14 @@ the document issue date for explicit "with the issue" wording. A blank date
 indicates no single explicit date, including phased commencement in 13751
 (on publication for large and medium non-bank PSOs, 1 April 2028 for small
 ones). The future repeal in 13785 is dated 1 April 2027.
+
+## Dates
+
+`issue_date` comes from the document heading, before revision dates.
+`listing_date` retains the date displayed by RBI. `listing_source` distinguishes
+Notifications, Master Directions and the Circular Index (which labels its
+date as Date of Issue). The index dates do not independently prove posting
+dates. Two older documents, 13203 and 12765, had no verified listing date.
+`date_flag` records missing listings or a difference over seven days.
+The legacy `date` field uses the listing date, falling back to the issue date
+when necessary.
