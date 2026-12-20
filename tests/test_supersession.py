@@ -39,7 +39,7 @@ class RepealTests(unittest.TestCase):
     @unittest.skipUnless(INDEX.exists(), "Build the local index first")
     def test_snapshot_evidence(self) -> None:
         search = Search()
-        self.assertEqual(len(search.links), 152)
+        self.assertEqual(len(search.links), 157)
         for target, rules in search.links.items():
             result = search.status(target)
             cited = {b["circular_number"] for b in result["citations"]}

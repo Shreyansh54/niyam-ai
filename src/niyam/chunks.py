@@ -1,53 +1,73 @@
-"""Paragraphs in reading order, with table rows kept intact."""
+"""Index verbatim, blank-line-delimited blocks from the cleaned RBI snapshot."""
 import csv
 import re
+from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 
-from bs4 import BeautifulSoup, Comment, NavigableString, Tag
-
 RAW = Path("data/raw")
 OUT = Path("data/processed")
+TEXT = OUT / "text"
+LABEL = re.compile(
+    r'^[“"‘\[]?(?:\[\d+\])?('
+    r'Annex(?:ure)?(?:\s*[-–:]?\s*(?:[IVXLCDM]+|\d+|[A-Z]))?'
+    r'|\d+[A-Z]?(?:\.\d+)*(?:\([a-zA-Z0-9]+\))+[.]?'
+    r'|\d+[A-Z]*(?:\.\d+[A-Z]*)+\.?|\d+(?: ?[A-Z]+)?[.)]|[a-zA-Z][.)]|[ivxlcdm]+[.)]'
+    r'|(?:\([a-zA-Z0-9]+\))+)(?=\s|$|[:–])'
+)
 
 
-def blocks(node: Tag) -> Iterator[tuple[str, str]]:
-    for child in node.children:
-        if isinstance(child, Comment):
+def read_csv(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def paragraphs(meta: dict, gaps: set[int]) -> Iterator[dict]:
+    path = TEXT / f"{meta['id']}.txt"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = position = 0
+    section = ""
+    for end, line in enumerate([*lines, ""]):
+        if line.strip():
             continue
-        if isinstance(child, NavigableString):
-            if child.strip():
-                yield "text", str(child)
-        elif child.name == "table":
-            for row in child.find_all("tr"):
-                if row.find_parent("table") is child:
-                    yield "row", " | ".join(
-                        cell.get_text(" ", strip=True)
-                        for cell in row.find_all(["td", "th"], recursive=False)
-                    )
-        elif child.name == "p" or (child.name == "li" and not child.find(["p", "ol", "ul"])):
-            yield child.name, child.get_text(" ", strip=True)
-        else:
-            yield from blocks(child)
-
-
-def paragraphs(meta: dict[str, str]) -> Iterator[dict]:
-    page = BeautifulSoup(Path(meta["local_file"]).read_bytes(), "html.parser", from_encoding="utf-8")
-    article = page.select_one("table.tablebg table")
-    if not article:
-        raise ValueError(f"Missing notification body: {meta['id']}")
-    position = 0
-    for kind, raw in blocks(article):
-        text = " ".join(raw.split())
-        if not text.strip(" |"):
-            continue
-        position += 1
-        label = re.match(r'^[“"]?(\d+(?:\.\d+)*[.)]|[a-z]\)|\([a-zA-Z0-9]+\))(?=\s)', text)
-        yield dict(meta, chunk_id=f"{meta['id']}:{position}", position=position,
-                   kind=kind, label=label[1] if label and kind != "row" else "", text=text)
+        if start < end:
+            text = "\n".join(lines[start:end])
+            position += 1
+            while position in gaps:
+                position += 1
+            match = LABEL.match(text)
+            label = match[1] if match else ""
+            row = "|" in text
+            if not row and (label.startswith("Annex") or text.startswith("Chapter ")):
+                section = ""
+            if not row and label[:1].isdigit():
+                section = label
+            yield dict(meta, chunk_id=f"{meta['id']}:{position}", position=position,
+                       text_file=str(path), line_start=start + 1, line_end=end,
+                       kind="row" if row else "p",
+                       label=label, text=text,
+                       preceding_number=section if section != label else "")
+        start = end + 1
     if not position:
-        raise ValueError(f"Empty notification: {meta['id']}")
+        raise ValueError(f"Empty document: {path}")
 
 
 def corpus() -> list[dict]:
-    with (RAW / "metadata.csv").open(encoding="utf-8", newline="") as stream:
-        return [chunk for meta in csv.DictReader(stream) for chunk in paragraphs(meta)]
+    rows = read_csv(RAW / "metadata.csv")
+    ids = {r["id"] for r in rows}
+    files = {p.stem for p in TEXT.glob("*.txt")}
+    if not ids or len(ids) != len(rows) or ids != files:
+        raise ValueError(f"Duplicate IDs or inconsistent text snapshot: {ids ^ files}")
+    gaps = {r["id"]: set(map(int, r["removed_positions"].split()))
+            for r in read_csv(Path("data/citation_gaps.csv"))}
+    replacements = defaultdict(list)
+    for edge in read_csv(OUT / "supersession.csv"):
+        if edge["old_id"] in ids:
+            replacements[edge["old_id"]].append({
+                k: edge[k] for k in ("new_id", "new_circular_number", "effective_date", "type")
+            })
+    chunks = []
+    for row in rows:
+        row["superseded_by"] = replacements[row["id"]]
+        chunks.extend(paragraphs(row, gaps.get(row["id"], set())))
+    return chunks

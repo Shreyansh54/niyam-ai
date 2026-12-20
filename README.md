@@ -8,41 +8,43 @@ and cite the specific paragraphs that support each answer.
 Install uv and run `uv sync` from the repository root. The project requires
 Python 3.11 or newer. No API keys are needed for setup.
 
-Step 1 covers data collection. Keep original documents in `data/raw/` and
-reserve `data/processed/` for later processing. Raw PDFs are excluded from Git.
-
-Run `uv run scripts/fetch_rbi_circulars.py` to refresh the latest 50 entries
-from [RBI Notifications](https://www.rbi.org.in/Scripts/NotificationUser.aspx).
-Existing HTML files are reused. Each run rebuilds `data/raw/metadata.csv`
-using listing dates and document numbers. Departments come from the RBI
-circular index or document headers. The semicolon-separated `supersedes`
-field captures explicit numbered repeals, including two manually identified
-annex lists. Review new formats manually. A blank field is inconclusive.
+The [83-document dataset](data/README.md) includes original HTML, cleaned
+text, metadata and a repeal ledger. The original 50-document fetch script
+would overwrite the enriched metadata. Use the checked-in dataset to rebuild.
 
 ## Paragraph search
 
-Run from the repository root after collection or whenever the inputs change.
+Run from the repository root after checkout or changes to the cleaned files.
 
 ```sh
 uv run python -m niyam.search --build
-uv run python -m niyam.search --query "What is the new repo rate?" -k 3
-uv run python -m unittest discover -s tests -v
+uv run python -m niyam.search --no-rerank --query "What is the minimum cooling-off period for a digital loan?" -k 3
+uv run python -m niyam.search --no-rerank --include-superseded --query "Domestic Money Transfer Relaxations monthly cap per remitter"
+uv run python -m unittest tests.test_search tests.test_supersession -v
 ```
 
-The first build downloads a pinned quantized all-MiniLM-L6-v2 model and
-tokenizer from Hugging Face to `~/.cache/niyam`. Inference runs locally.
-The generated `data/processed/index.npz` stores JSON chunks and normalized
+The first build downloads the pinned quantized all-MiniLM-L6-v2 encoder
+to `~/.cache/niyam`. Paragraphs come exclusively from blank-line-separated
+blocks in `data/processed/text`. Multiline table rows stay intact. The local,
+Git-ignored `data/processed/index.npz` stores all blocks and normalized
 384-dimensional vectors. Long paragraphs use overlapping token windows.
-Search builds BM25 in memory and combines the top 50 lexical and cosine
-hits using reciprocal rank fusion (constant 60).
+BM25 is built in memory (length normalization b=0.5). Reciprocal rank fusion
+combines up to 50 positive hits per channel with constant 60.
 
-`Search().query(text)` in `niyam.search` returns the original CSV fields,
-text, block kind, position, optional printed label, chunk ID and ranking score.
-IDs use RBI notification ID and one-based reading order within the saved
-body, including table rows and front matter. Positions are local locators,
-not official paragraph numbers. Search excludes exact title repeats, initial
-RBI reference lines and unlabelled blocks under eight words except table rows.
-The integration test uses the original 50-document snapshot.
+Use `Search(rerank=False)` for hybrid retrieval alone. Hits carry the complete
+metadata row, source paths, one-based inclusive line range, exact text,
+printed label when detected, and any linked replacements. `preceding_number`
+gives the last preceding numeric label for context, without asserting parentage.
+`data/citation_gaps.csv` reserves positions of removed front matter and
+signatures in the original 50 files to keep existing citation IDs stable.
+The chunk ID is a locator, separate from the printed RBI numbering.
+
+By default search covers the 53 current documents. Pass
+`include_superseded=True` to include all 83, or use `--as-of YYYY-MM-DD`
+for an earlier cutoff. A full repeal takes effect on the ledger date, falling
+back to the replacement listing date when unspecified. Status always reports
+the snapshot value. Exact title repeats and short unlabelled prose may be
+excluded from retrieval while remaining available in the index.
 
 ## Ask the LangGraph agent
 
@@ -114,8 +116,7 @@ block. Immediate rules use the listing date. Partial and phased repeals and
 unreviewed new notices require manual review and do not hide a whole document.
 See `src/niyam/supersession.py` for reviewed commencement provisions. The
 filter does not reconstruct amendments or check every provision's commencement.
-Missing links mean unknown status. The 50 documents contain 154 references to
-152 distinct earlier identifiers, none of which is itself in the index.
+Missing links mean unknown status. The enriched snapshot includes 30 superseded documents.
 
 ## Step 6 local MCP deployment
 
