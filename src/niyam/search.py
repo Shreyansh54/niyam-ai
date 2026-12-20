@@ -56,10 +56,10 @@ class Search:
         with np.load(INDEX) as data:
             if data["revision"].item() != REVISION:
                 raise ValueError("Model changed. Rebuild the index.")
-            self.chunks = json.loads(data["chunks"].item())
+            self.blocks = json.loads(data["chunks"].item())
             self.vectors = data["vectors"]
-        keep = [i for i, chunk in enumerate(self.chunks) if searchable(chunk)]
-        self.chunks = [self.chunks[i] for i in keep]
+        keep = [i for i, chunk in enumerate(self.blocks) if searchable(chunk)]
+        self.chunks = [self.blocks[i] for i in keep]
         self.vectors = self.vectors[keep]
         self.encoder = Encoder()
         self.bm25 = BM25Okapi([terms(f"{c['circular_number']} {c['title']} {c['text']}")

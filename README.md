@@ -43,3 +43,28 @@ body, including table rows and front matter. Positions are local locators,
 not official paragraph numbers. Search excludes exact title repeats, initial
 RBI reference lines and unlabelled blocks under eight words except table rows.
 The integration test uses the original 50-document snapshot.
+
+## Ask the LangGraph agent
+
+Start Ollama (the desktop app or `ollama serve`). Install the local model once
+with `ollama pull llama3` if absent from `ollama list`. After building the index,
+run this from the project root.
+
+```sh
+uv run python -m niyam.agent "What is the new repo rate?"
+```
+
+Set `NIYAM_MODEL` in your shell to use another installed Ollama model with
+structured output. No hosted API key is needed. The agent sends the question
+and excerpts to Ollama on localhost. It retrieves five hits and can try one
+alternative search when the model reports insufficient evidence. It returns
+one concise answer with an excerpt and source link or abstains.
+
+The local snapshot can be out of date. Source dates are listing dates.
+Citation checks cover IDs, quoted text, numeric values and selected rate names.
+They cannot prove that a paraphrase captures every condition. Check the linked
+document for context. This step does not resolve superseded circulars.
+
+For negations and competing spelled-out limits the agent displays the indexed
+passage directly to preserve qualifications. Use the final `answer` and
+`citations` fields for display. The intermediate draft is unverified.
