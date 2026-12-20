@@ -68,3 +68,21 @@ document for context. This step does not resolve superseded circulars.
 For negations and competing spelled-out limits the agent displays the indexed
 passage directly to preserve qualifications. Use the final `answer` and
 `citations` fields for display. The intermediate draft is unverified.
+
+## Step 4 evaluation
+
+From the project root with the snapshot index present, rescore the saved
+[baseline](eval/baseline.jsonl) without starting Ollama.
+
+```sh
+uv run --group eval python scripts/evaluate.py --replay eval/baseline.jsonl
+```
+
+For a fresh run, start Ollama with the Step 3 model available and run
+
+```sh
+uv run --group eval python scripts/evaluate.py
+uv run --group eval python -m unittest discover -s tests -v
+```
+
+See [evaluation notes](eval/README.md) for the rubric, baseline and limitations.
