@@ -30,3 +30,21 @@ The missing file is one row per uncollected reference, with an RBI ID
 where known. A cap-limited link was located but the destination was not
 verified. A blank ID means the reviewed sources did not resolve it.
 No IDs were inferred from the order of the listing.
+
+## Repeal ledger
+
+`processed/supersession.csv` records one relationship per explicit reference.
+The historical documents add four references to the original 154. A single
+document can appear under multiple references, including punctuation variants.
+The evidence is the issuing document's sentence with HTML whitespace normalized.
+For repeal lists, the sentence introduces the table or annex that names each
+individual target. The old number retains that list's spelling and date.
+IDs point to RBI records even when the file was outside the download limit.
+
+Scope is full when a document is listed without an explicit limitation.
+Partial cases are paragraphs 5 and 6 of 12094, Section I of 10495 and the
+retail cash sourcing permission in 10805. Effective dates use stated dates or
+the document issue date for explicit "with the issue" wording. A blank date
+indicates no single explicit date, including phased commencement in 13751
+(on publication for large and medium non-bank PSOs, 1 April 2028 for small
+ones). The future repeal in 13785 is dated 1 April 2027.
