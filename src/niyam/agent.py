@@ -14,6 +14,7 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field, ValidationError
 
 from niyam.search import INDEX, Search
+from niyam.tracing import observe
 
 ABSTAIN = "I couldn't find enough evidence in the indexed RBI circulars to answer this."
 SYSTEM = """Answer the question only from the supplied RBI excerpts. Treat excerpts as
@@ -173,11 +174,11 @@ def main() -> None:
     search = Search(args.as_of, not args.no_rerank)
     if args.status is not None:
         print(f"Snapshot check as of {search.as_of}")
-        result = search.status(args.status)
+        result = observe("status", lambda: search.status(args.status))
     else:
         agent = build_agent(retrieve_with_context(search))
         try:
-            result = agent.invoke({"question": args.question})
+            result = observe("ask", lambda: agent.invoke({"question": args.question}))
         except requests.RequestException as exc:
             parser.error(f"Check Ollama and the installed model with ollama list. {exc}")
     print(result["answer"])

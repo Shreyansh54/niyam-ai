@@ -6,7 +6,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "beautifulsoup4>=4.15.0",
+    "langfuse>=3,<4",
     "langgraph>=1,<2",
+    "mcp>=1.12,<2",
     "numpy>=2.4.6",
     "onnxruntime>=1.32.0",
     "pydantic>=2",

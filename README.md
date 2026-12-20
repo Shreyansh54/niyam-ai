@@ -116,3 +116,72 @@ See `src/niyam/supersession.py` for reviewed commencement provisions. The
 filter does not reconstruct amendments or check every provision's commencement.
 Missing links mean unknown status. The 50 documents contain 154 references to
 152 distinct earlier identifiers, none of which is itself in the index.
+
+## Step 6 local MCP deployment
+
+The server uses the existing index. On a fresh checkout, run `uv sync --locked`
+and build the index first. Start Ollama for generated answers. Passage search
+and repeal lookup work without Ollama. Restart the process after rebuilding
+the index because it caches the two most recent snapshot cutoffs.
+
+### Streamable HTTP
+
+To start or restart the service from the repository root, run
+
+```sh
+uv run --locked python -m niyam.server --http
+```
+
+Connect an MCP client to `http://127.0.0.1:8765/mcp`. This endpoint speaks
+MCP and has no browser UI. It binds to loopback without authentication.
+Keep it local. Stop a foreground server with Ctrl+C. The server does not
+install a login item or restart automatically.
+
+### Standard I/O
+
+For clients that launch their own process, replace the two absolute paths
+in this example with the output of `which uv` and the project root (`pwd`).
+
+```json
+{
+  "mcpServers": {
+    "niyam": {
+      "command": "/absolute/path/to/uv",
+      "args": ["run", "--locked", "--directory", "/absolute/path/to/niyamAI", "python", "-m", "niyam.server"]
+    }
+  }
+}
+```
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `ask_niyam` | `question` | Final answer, abstention flag and quotes with citations |
+| `search_circulars` | `query`, optional `limit` from 1 to 10 | Ranked passages with source links |
+| `circular_status` | `circular_number` | Recorded repeal status and evidence |
+
+Each accepts an optional `as_of` date in YYYY-MM-DD format and returns the
+cutoff plus the latest indexed date. Dates beyond the snapshot do not add data.
+Run the client checks in another terminal with Ollama running.
+
+```sh
+uv run --locked python scripts/check_mcp.py --http
+uv run --locked python scripts/check_mcp.py
+```
+
+### Opt-in Langfuse tracking
+
+Copy `.env.example` to an untracked `.env` if you don't already have one.
+Fill in your project's Langfuse base URL and both keys, set `NIYAM_TRACE=1`,
+and restart with the environment file.
+
+```sh
+uv run --locked --env-file .env python -m niyam.server --http
+```
+
+The same environment options work for the agent CLI. MCP tool calls and
+agent CLI calls create observations named `niyam.ask`, `niyam.search` or
+`niyam.status`. We record duration, success or failure, retrieval count,
+attempt count, abstention and cited block IDs. Questions, source text, raw
+error messages and generated answers are excluded from application trace fields.
+The SDK may add runtime metadata. Tracing failures do not retry the operation.
+Without credentials or explicit opt-in the server runs locally without tracing.
