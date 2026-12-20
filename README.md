@@ -77,7 +77,7 @@ From the project root with the snapshot index present, rescore the saved
 [baseline](eval/baseline.jsonl) without starting Ollama.
 
 ```sh
-uv run --group eval python scripts/evaluate.py --replay eval/baseline.jsonl
+uv run --group eval python scripts/evaluate.py --questions eval/questions_20.csv --replay eval/baseline.jsonl
 ```
 
 For a fresh run, start Ollama with the Step 3 model available and run
