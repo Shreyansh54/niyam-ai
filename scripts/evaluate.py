@@ -88,6 +88,7 @@ def predict(search: Search, cases: list[dict], output: Path) -> list[dict]:
         trace.append(dict(query=query, hits=[h["chunk_id"] for h in hits]))
         return hits
 
+    traced.status_context = retrieve.status_context
     agent = build_agent(traced)
     predictions = []
     with output.open("w") as stream:

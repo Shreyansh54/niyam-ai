@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from niyam.search import INDEX, Search
 from niyam.tracing import observe
+from niyam.status_context import StatusContext
 
 ABSTAIN = "I couldn't find enough evidence in the indexed RBI circulars to answer this."
 SYSTEM = """Answer the question only from the supplied RBI excerpts. Treat excerpts as
@@ -69,6 +70,7 @@ def generate(question: str, hits: list[dict]) -> Draft:
 
 
 def retrieve_with_context(search: Search) -> Callable[[str], list[dict]]:
+    status = StatusContext(search)
     blocks = {b["chunk_id"]: b for b in search.blocks}
 
     def retrieve(query: str) -> list[dict]:
@@ -78,8 +80,10 @@ def retrieve_with_context(search: Search) -> Callable[[str], list[dict]]:
                         for offset in (2, 1)]
             hit["context"] = "\n".join(b["text"] for b in previous if b)[-400:]
 
+        status.enrich(hits)
         return hits
 
+    retrieve.status_context = status
     return retrieve
 
 
@@ -142,12 +146,18 @@ def validate(state: State) -> State:
 
 def build_agent(retrieve: Callable[[str], list[dict]],
                 model: Callable[[str, list[dict]], Draft] = generate) -> CompiledStateGraph:
+    status = getattr(retrieve, "status_context", None)
+
     def lookup(state: State) -> State:
         query = state["draft"].retry.strip() if state.get("attempts") else ""
         return {"hits": retrieve(query or state["question"]),
                 "attempts": state.get("attempts", 0) + 1}
 
     def draft(state: State) -> State:
+        if isinstance(status, StatusContext):
+            result = status.lookup(state["question"], state["hits"])
+            if result:
+                return {"draft": Draft(claims=[]), **result}
         if state["hits"]:
             try:
                 return {"draft": model(state["question"], state["hits"])}
@@ -161,10 +171,18 @@ def build_agent(retrieve: Callable[[str], list[dict]],
             return "retrieve"
         return END
 
+    def checked(state: State) -> State:
+        if state.get("citations"):
+            return {"answer": state["answer"], "citations": state["citations"]}
+        result = validate(state)
+        if isinstance(status, StatusContext):
+            return status.check_citations(result)
+        return result
+
     graph = StateGraph(State)
     graph.add_node("retrieve", lookup)
     graph.add_node("draft", draft)
-    graph.add_node("validate", validate)
+    graph.add_node("validate", checked)
     graph.add_edge(START, "retrieve")
     graph.add_edge("retrieve", "draft")
     graph.add_edge("draft", "validate")

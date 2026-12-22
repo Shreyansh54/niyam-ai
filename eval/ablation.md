@@ -9,3 +9,4 @@ Seed 42, stratified within category. Half-count ties assign the extra test slot 
 | 1 Multi-claim dev | 46/70 | 10/14 | 9/14 | 8/14 | 8/11 | 2/7 | 7/7 | 2/3 | 55/63 | 34/63 | 8.50 |
 | 2 Headers dev | 50/70 | 11/14 | 12/14 | 11/14 | 7/11 | 0/7 | 7/7 | 2/3 | 60/63 | 39/63 | 8.44 |
 | 3 Parent and table context dev (reverted) | 48/70 | 9/14 | 11/14 | 12/14 | 6/11 | 1/7 | 7/7 | 2/3 | 60/63 | 36/63 | 8.88 |
+| 4 Supersession dev | 56/70 | 11/14 | 12/14 | 11/14 | 7/11 | 6/7 | 7/7 | 2/3 | 60/63 | 39/63 | 8.02 |
