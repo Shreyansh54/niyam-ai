@@ -50,7 +50,7 @@ def summary(fold: str, file: Path) -> str:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["split", "dev", "test"])
+    parser.add_argument("action", choices=["split", "dev", "test", "test_v2"])
     parser.add_argument("file", nargs="?", type=Path, default=ROOT / "results_100.jsonl")
     args = parser.parse_args()
     if args.action == "split":

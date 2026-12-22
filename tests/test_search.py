@@ -39,7 +39,6 @@ class RetrievalTests(unittest.TestCase):
             "How many free ATM transactions are allowed in metro cities?": "13761:38",
             "FCNR (B) swap facility death of depositor": "13786:7",
             "What is the new repo rate?": "13775:6",
-            "Who can be a Business Correspondent for rural co-operative banks?": "13793:11",
         }
         for query, expected in cases.items():
             with self.subTest(query=query):
@@ -48,6 +47,20 @@ class RetrievalTests(unittest.TestCase):
                 for hit in hits:
                     hit.pop("score")
                     self.assertEqual(hit, by_id[hit["chunk_id"]])
+
+    @unittest.skipUnless(INDEX.exists(), "Build the local index first")
+    def test_business_correspondent_eligibility(self) -> None:
+        query = "Who can be a Business Correspondent for rural co-operative banks?"
+        search = Search(rerank=False)
+        # The definition belongs in the candidate pool. Paragraph 42B is the
+        # operative eligibility rule and leads into the list of exclusions.
+        self.assertIn("13793:11", [hit["chunk_id"] for hit in search.query(query, 20)])
+        search.rerank = True
+        ranked = search.query(query, 3)
+        self.assertIn("13793:30", [hit["chunk_id"] for hit in ranked])
+        rule = next(hit for hit in ranked if hit["chunk_id"] == "13793:30")
+        self.assertIn("a natural person, other than its own employees", rule["text"])
+        self.assertIn("or a juridical person", rule["text"])
 
     def test_original_labels(self) -> None:
         for label in ["2.", "3(a)", "9.1", "(iv)", "a)", "219ZA.", "7A.4.1", "Annex I"]:

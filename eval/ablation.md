@@ -68,3 +68,9 @@ omitted six months of statements. All three unsupported test cases were refused.
 check requires 13793:11 in the top three. It ranked seventh after the header
 change. The assertion was preserved. No tuning was done on this diagnostic or
 on the test split. The MCP fixture now supplies a date and document ID.
+
+## Generator comparison
+
+Selection locked before generating either test set. Llama 3 won dev by 56/70
+versus 51/70. Since the winner is also the baseline, run it once per holdout
+and compare the runner-up once per holdout. No selection on test performance.

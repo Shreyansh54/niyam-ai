@@ -182,7 +182,12 @@ def main() -> None:
     parser.add_argument("--questions", type=Path, default=Path("eval/questions.csv"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verify-reranking", action="store_true")
+    parser.add_argument("--model", help="Override NIYAM_MODEL for this Ollama run")
     args = parser.parse_args()
+    if args.model:
+        if args.replay:
+            parser.error("--model requires a fresh run")
+        os.environ["NIYAM_MODEL"] = args.model
     search = Search()
     cases = questions(search, args.questions)
     path = args.output or OUT / ("replay.jsonl" if args.replay else "predictions.jsonl")
