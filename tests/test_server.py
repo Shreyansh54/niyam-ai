@@ -1,4 +1,5 @@
 import os
+from datetime import date
 import unittest
 from unittest.mock import Mock, patch
 
@@ -18,7 +19,8 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
     @patch("niyam.server.build_agent")
     @patch("niyam.tracing.client", return_value=None)
     async def test_ask_projects_public_fields(self, _client, build, snapshot) -> None:
-        snapshot.return_value.blocks = [{"chunk_id": "1:2", "date": "2026-01-01"}]
+        snapshot.return_value.as_of = date(2026, 1, 1)
+        snapshot.return_value.blocks = [{"id": "1", "chunk_id": "1:2", "date": "2026-01-01"}]
         build.return_value.invoke.return_value = {
             "draft": "private", "answer": "answer", "citations": [], "hits": ["private"]
         }
