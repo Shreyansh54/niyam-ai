@@ -74,3 +74,90 @@ on the test split. The MCP fixture now supplies a date and document ID.
 Selection locked before generating either test set. Llama 3 won dev by 56/70
 versus 51/70. Since the winner is also the baseline, run it once per holdout
 and compare the runner-up once per holdout. No selection on test performance.
+
+### Protocol
+
+The 18 GiB Mac ran Ollama llama3 (365c0bd3c000) and qwen2.5:14b
+(7cdf5a0187d5, Q4_K_M, approximately 10 GB loaded) sequentially. The installed
+31B model alone exceeds physical memory. Haiku was skipped because .env
+did not contain ANTHROPIC_API_KEY. Both local models incur no per-call API
+fee. Hardware and electricity are excluded.
+
+The whole src tree matches 2a6009f. No changes to the prompt, schema, decoding,
+search index, reranker, status resolution, validation or retry policy.
+The evaluation CLI passes --model through the existing NIYAM_MODEL setting.
+To reproduce a dev run from the project root with Ollama running:
+
+```sh
+uv run --locked --group eval python scripts/evaluate.py --model qwen2.5:14b --questions eval/dev.csv
+```
+
+[Fresh questions](test_v2.csv) were frozen at 5090dd4 before any generation.
+All 30 are new and reviewed=no. Exact evidence comes from the cleaned files.
+The only repeated reference blocks from the original 100 are three general
+repeal clauses with different historical entries. Unsupported cases have no
+evidence. Model selection was committed at 9ad5964. Each model ran once
+per split. [Raw predictions and provisional grades](generators/) use the same
+rubric above. These are assistant grades, without independent expert review.
+Latency is elapsed seconds per agent invocation including status shortcuts
+and retries. Means include any model loading inside the invocation.
+
+| Split | Generator | Accuracy | KYC | Digital | PPI | Current | Supersession | Abstention | Multi | Citation | Seconds |
+|---|---|---|---|---|---|---|---|---|---|---|---:|
+| Dev | Llama 3 | 56/70 | 11/14 | 12/14 | 11/14 | 7/11 | 6/7 | 7/7 | 2/3 | 39/63 | 7.77 |
+| Dev | Qwen | 51/70 | 13/14 | 11/14 | 13/14 | 7/11 | 6/7 | 1/7 | 0/3 | 47/63 | 15.82 |
+| Test | Llama 3 | 20/30 | 4/6 | 5/6 | 3/6 | 3/4 | 2/3 | 3/3 | 0/2 | 20/27 | 8.89 |
+| Test | Qwen | 23/30 | 5/6 | 6/6 | 5/6 | 4/4 | 2/3 | 1/3 | 0/2 | 21/27 | 15.16 |
+| Fresh | Llama 3 | 21/30 | 4/6 | 4/6 | 4/6 | 3/4 | 3/3 | 3/3 | 0/2 | 18/27 | 6.91 |
+| Fresh | Qwen | 26/30 | 5/6 | 5/6 | 5/6 | 4/4 | 3/3 | 3/3 | 1/2 | 20/27 | 13.65 |
+
+Exact citation match requires every emitted ID to occur both in the annotated
+references and the final five. This penalizes extra sources and direct status
+evidence. Abstention requires the standard refusal with zero citations.
+
+### Paired results
+
+Both generators received identical initial ranked IDs on all 130 questions.
+Qwen requested a second search on 088, 094, 095 and 126, all unsupported.
+Llama never retried. All supported questions had identical final retrieval.
+Status lookups can bypass the generator. The comparison measures the effect
+of switching models within the frozen system, including validation of their drafts.
+
+| Split | Both correct | Qwen fixed | Qwen regressed | Both failed |
+|---|---:|---:|---:|---:|
+| Dev | 43 | 8 | 13 | 6 |
+| Test | 17 | 6 | 3 | 4 |
+| Fresh | 20 | 6 | 1 | 3 |
+
+On the fresh set Qwen fixed 101, 107, 108, 118, 119 and 129. It regressed on
+112 by citing DLG duration instead of the invocation deadline. For 102 neither
+retrieved the explicit STR provision. For 117 neither gave the required passport
+and visa verification answer. For 130 both cited a full-KYC PPI provision for a
+mass transit question. This demonstrates generator sensitivity on six of nine
+baseline failures with the same evidence. It does not assign all residual errors
+to the model. One question changes a 30-case score by 3.33 percentage points.
+
+### Five previous test failures
+
+| ID | Llama 3 | Qwen |
+|---|---|---|
+| 072 | Contradictory permission to lend as borrowers | Correctly limited participation to borrowing |
+| 082 | Selected WLA repeal instead of the specified ATM directions | Same wrong direct status selection |
+| 048 | Missed continued use of the balance | Same omission |
+| 097 | Omitted upfront KFS disclosure | Same omission |
+| 099 | Gave SDF and MSF only | Refused despite both passages being retrieved |
+
+### Retrieval check and recommendation
+
+For the Business Correspondent question, definition 13793:11 was seventh
+in hybrid search and sixteenth after reranking. It did not reach the top three.
+The operative eligibility provision 13793:30 (42B) was second after reranking.
+The test now requires the definition among the 20 candidates and checks that
+the operative provision and its eligibility language appear in the reranked
+top three. All 35 tests passed. No ranking or index changes were made.
+
+Keep Llama 3 as the default for supervised use. It won the prespecified
+dev comparison, refused all 13 unsupported questions across the splits and
+was faster. Qwen refused 5/13, including 3/3 on fresh questions. Its higher
+holdout accuracy merits further evaluation under a separately tested
+abstention policy. Neither model should be treated as an autonomous authority.
