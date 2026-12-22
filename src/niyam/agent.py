@@ -13,7 +13,6 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field, ValidationError
 
-from niyam.context import parent_context
 from niyam.search import INDEX, Search
 from niyam.tracing import observe
 
@@ -70,7 +69,6 @@ def generate(question: str, hits: list[dict]) -> Draft:
 
 
 def retrieve_with_context(search: Search) -> Callable[[str], list[dict]]:
-    parents = parent_context(search.blocks)
     blocks = {b["chunk_id"]: b for b in search.blocks}
 
     def retrieve(query: str) -> list[dict]:
@@ -78,9 +76,7 @@ def retrieve_with_context(search: Search) -> Callable[[str], list[dict]]:
         for hit in hits:
             previous = [blocks.get(f"{hit['id']}:{hit['position'] - offset}")
                         for offset in (2, 1)]
-            nearby = "\n".join(b["text"] for b in previous if b)[-400:]
-            parent = parents.get(hit["chunk_id"], "")
-            hit["context"] = "\n".join(part for part in (parent if parent not in nearby else "", nearby) if part)
+            hit["context"] = "\n".join(b["text"] for b in previous if b)[-400:]
 
         return hits
 
