@@ -53,3 +53,20 @@ class AgentTests(unittest.TestCase):
                 result = build_agent(lambda _: [hit], model).invoke({"question": "Limit?"})
                 self.assertEqual(result["answer"], f"{text} [1:2]")
                 self.assertEqual(result["citations"][0]["quote"], text)
+
+    def test_each_claim_has_its_own_verified_source(self) -> None:
+        other = dict(HIT, chunk_id="2:7", text="The second cap is 80 units.")
+        second = Claim(sentence="The cap is 80 units.", quote=other["text"], chunk_id="2:7")
+        claims = [CLAIM, second, CLAIM, CLAIM.model_copy(update={"chunk_id": "9:9"}),
+                  second.model_copy(update={"sentence": "The cap is 90 units."})]
+        agent = build_agent(lambda _: [HIT, other], Mock(return_value=Draft(claims=claims)))
+        result = agent.invoke({"question": "Both limits?"})
+        self.assertEqual(result["answer"], "The limit is 25 units. [1:2]\nThe cap is 80 units. [2:7]")
+        self.assertEqual([c["quote"] for c in result["citations"]], [HIT["text"], other["text"]])
+
+    def test_crossed_quotes_are_rejected(self) -> None:
+        other = dict(HIT, chunk_id="1:3", text="The second cap is 80 units.")
+        draft = Draft(claims=[CLAIM.model_copy(update={"quote": other["text"]}),
+                              CLAIM.model_copy(update={"chunk_id": "1:3"})])
+        result = build_agent(lambda _: [HIT, other], Mock(return_value=draft)).invoke({"question": "Both?"})
+        self.assertEqual(result["answer"], ABSTAIN)
