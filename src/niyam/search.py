@@ -11,7 +11,7 @@ from rank_bm25 import BM25Okapi
 
 from niyam.rerank import Reranker, table_headers
 from niyam.supersession import references, key, status
-from niyam.chunks import OUT, corpus
+from niyam.chunks import OUT, corpus, contextual_headers
 from niyam.embeddings import Encoder, REVISION
 
 INDEX = OUT / "index.npz"
@@ -21,11 +21,12 @@ def build() -> None:
     chunks = corpus()
     logging.info("Embedding %d blocks from %d documents", len(chunks),
                  len({c["id"] for c in chunks}))
-    vectors = Encoder().encode([f"{c['title']} — {c['text']}" for c in chunks])
+    prefixes = contextual_headers(chunks)
+    vectors = Encoder().encode([f"{prefixes[c['chunk_id']]} — {c['text']}" for c in chunks])
     OUT.mkdir(parents=True, exist_ok=True)
     temp = INDEX.with_suffix(".tmp.npz")
     np.savez_compressed(temp, chunks=json.dumps(chunks, ensure_ascii=False),
-                        vectors=vectors, revision=REVISION, schema=2)
+                        vectors=vectors, revision=REVISION, schema=3)
     temp.replace(INDEX)
     logging.info("Saved %s", INDEX)
 
@@ -77,7 +78,7 @@ class Search:
     def __init__(self, as_of: date | None = None, rerank: bool = True,
                  include_superseded: bool = False) -> None:
         with np.load(INDEX) as data:
-            if "schema" not in data or data["schema"].item() != 2:
+            if "schema" not in data or data["schema"].item() != 3:
                 raise ValueError("Rebuild from cleaned text with python -m niyam.search --build")
             if data["revision"].item() != REVISION:
                 raise ValueError("Model changed. Rebuild the index.")
@@ -85,6 +86,7 @@ class Search:
             self.vectors = data["vectors"]
         self.as_of = as_of or date.fromisoformat(max(b["date"] for b in self.blocks))
         self.rerank = rerank
+        self.prefixes = contextual_headers(self.blocks)
         self.headers = table_headers(self.blocks)
         docs = {b["id"]: b for b in self.blocks}
         self.links = references(list(docs.values()), self.as_of)
@@ -95,7 +97,7 @@ class Search:
         self.vectors = self.vectors[keep]
         self.encoder = Encoder()
         # Reduce the length penalty for substantive clauses alongside short headings.
-        tokens = [terms(f"{c['circular_number']} {c['title']} {c['text']}") for c in self.chunks]
+        tokens = [terms(f"{c['circular_number']} {self.prefixes[c['chunk_id']]} {c['text']}") for c in self.chunks]
         self.bm25 = BM25Okapi(tokens, b=0.5) if tokens else None
 
     @cached_property
@@ -108,7 +110,7 @@ class Search:
     def passage(self, index: int) -> str:
         hit = self.chunks[index]
         header = self.headers.get(hit["chunk_id"], "")
-        return f"{hit['title']} — {header} {hit['text']}"
+        return f"{self.prefixes[hit['chunk_id']]} — {header} {hit['text']}"
 
     def query(self, text: str, limit: int = 5) -> list[dict]:
         tokens = terms(text)

@@ -66,3 +66,21 @@ class RetrievalTests(unittest.TestCase):
         after = Search(date(2026, 11, 11), rerank=False)
         self.assertIn("6750", {c["id"] for c in before.chunks})
         self.assertNotIn("6750", {c["id"] for c in after.chunks})
+
+
+class HeaderTests(unittest.TestCase):
+    def test_nested_headings_remain_separate_from_evidence(self) -> None:
+        from niyam.chunks import contextual_headers
+        blocks = [
+            dict(id="a", chunk_id=str(i), title="Rules", text=text, label=label, kind="p")
+            for i, (label, text) in enumerate([
+                ("", "Chapter III - Instruments"), ("9.1", "9.1 Small instruments"),
+                ("(i)", "(i) With cash loading"), ("a.", "a. First rule."),
+                ("(ii)", "(ii) Without cash loading"), ("a.", "a. Second rule."),
+            ])
+        ]
+        headers = contextual_headers(blocks)
+        self.assertIn("With cash loading", headers["3"])
+        self.assertNotIn("With cash loading", headers["5"])
+        self.assertIn("Without cash loading", headers["5"])
+        self.assertEqual(blocks[5]["text"], "a. Second rule.")

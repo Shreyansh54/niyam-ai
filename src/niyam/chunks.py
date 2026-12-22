@@ -71,3 +71,28 @@ def corpus() -> list[dict]:
         row["superseded_by"] = replacements[row["id"]]
         chunks.extend(paragraphs(row, gaps.get(row["id"], set())))
     return chunks
+
+
+def contextual_headers(blocks: list[dict]) -> dict[str, str]:
+    """Follow document structure in source order. Never modify citation text."""
+    headers = {}
+    chapter = section = parent = sub = previous = ""
+    for block in blocks:
+        text, label = block["text"], block["label"]
+        if block["id"] != previous:
+            chapter = section = parent = sub = ""
+            previous = block["id"]
+        heading = len(text) <= 160 and not text.endswith((".", ";", ","))
+        if block["kind"] != "row":
+            if re.match(r"^(Chapter\b|Annex(?:ure)?\b)", text, re.I) and heading:
+                chapter, section, parent, sub = text, "", "", ""
+            elif re.fullmatch(r"[A-Z]\.", label) and heading:
+                section, parent, sub = text, "", ""
+            elif label[:1].isdigit():
+                parent, sub = (text if heading else label), ""
+            elif re.fullmatch(r"\((?:\d+|[ivx]+)\)", label):
+                sub = text if heading else ""
+        parts = [block["title"], chapter, section, parent, sub]
+        headers[block["chunk_id"]] = " — ".join(dict.fromkeys(
+            part for part in parts if part and part != text))
+    return headers
