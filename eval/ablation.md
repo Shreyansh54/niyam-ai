@@ -161,3 +161,90 @@ dev comparison, refused all 13 unsupported questions across the splits and
 was faster. Qwen refused 5/13, including 3/3 on fresh questions. Its higher
 holdout accuracy merits further evaluation under a separately tested
 abstention policy. Neither model should be treated as an autonomous authority.
+
+## Final system
+
+Release v1.0 freezes Ollama Qwen 2.5 14B and a retrieval-only refusal rule.
+The search, reranking, supersession, validation and prompt are unchanged from
+ea3cf6a. A successful direct status lookup still bypasses generation. The gate
+runs before every model call on the reranked path and also checks retries.
+Empty hits refuse. Only the top score is used if fewer than five hits exist.
+
+### Dev calibration
+
+Score = top logit minus 0.7 times the difference between the first and fifth
+logits. The threshold is -1.53, with equality allowed. A strong isolated hit
+can be misleading, particularly on a future question about an existing topic.
+The score is not a calibrated probability.
+
+[Dev scores](release/dev_scores.csv) were computed before generating answers.
+Run `uv run --locked python scripts/sweep_gate.py` for all decision boundaries.
+The reproducible sweep compares gap weights 0.0 through 0.9 in steps of 0.1,
+requiring all seven unsupported dev questions to be blocked. It minimizes
+wrongly blocked supported questions, breaking ties by the largest margin
+to the nearest observed score. The selected midpoint was rounded to two
+decimals. Using the top score alone required blocking five supported cases.
+
+| Threshold | Refusals correct / 7 | Wrongly blocked / 63 |
+|---|---:|---:|
+| -8 | 2 | 0 |
+| -6 | 2 | 0 |
+| -5 | 2 | 1 |
+| -4 | 5 | 2 |
+| -3 | 6 | 2 |
+| -2 | 6 | 3 |
+| -1.70 | 6 | 4 |
+| **-1.53** | **7** | **4** |
+| -1.40 | 7 | 5 |
+| -1 | 7 | 6 |
+| -0.5 | 7 | 9 |
+| 0 | 7 | 11 |
+| 1 | 7 | 22 |
+| 2 | 7 | 26 |
+
+### Model selection
+
+| Dev configuration | Accuracy | KYC | Digital | PPI | Current | Supersession | Unsupported | Multi | Mean seconds |
+|---|---|---|---|---|---|---|---|---|---:|
+| Qwen 2.5 14B + gate | 54/70 | 12/14 | 11/14 | 13/14 | 5/11 | 6/7 | 7/7 | 0/3 | 14.47 |
+| Llama 3 8B + gate | 53/70 | 10/14 | 12/14 | 11/14 | 6/11 | 6/7 | 7/7 | 1/3 | 6.96 |
+
+The gate blocked 002, 063, 075 and 100 despite available answers. Both
+models met the refusal target. Qwen gained three net correct answers versus
+ungated Qwen (51/70). Ungated Llama scored 56/70, so this choice maximizes
+accuracy among the two requested gated configurations only. The one-question
+advantage over gated Llama costs about twice the latency. Model and cutoff
+were locked in f716a68 before the final run. Each model was freshly invoked on
+dev. For identical answers and citations the prior assistant verdict was
+retained. Gate refusals were scored directly against support labels.
+Timings include the whole agent call, including refusals and status shortcuts.
+
+### Final evaluation
+
+[The single final test_v2 run](release/test_v2.jsonl) scored 24/30 (80%).
+This set had already been used once in the prior generator comparison for
+model selection and evaluation. It is a reused holdout. No test questions
+were used to fit the threshold or choose between the gated configurations.
+
+| KYC | Digital | PPI | Current | Supersession | Unsupported | Multi | Mean seconds |
+|---|---|---|---|---|---|---|---:|
+| 4/6 | 5/6 | 5/6 | 3/4 | 3/3 | 3/3 | 1/2 | 12.25 |
+
+Supported accuracy was 21/27, Hit@1 was 26/27 and citation match was 18/27.
+Relative to ungated Qwen (26/30), the gate lost 103 (cross-selling permission)
+and 120 (ATM failure charges) while unsupported accuracy remained 3/3.
+Other failures persisted on 102, 112, 117 and 130. These are provisional
+assistant grades. Reference answers have not had independent expert review.
+
+| Unsupported subset | Gate blocked | Final correct refusals |
+|---|---:|---:|
+| [Dev](release/qwen2.5_dev.jsonl) | 7/7 | 7/7 |
+| [Original test, unsupported rows only](release/test_unsupported.jsonl) | 2/3 | 2/3 |
+| test_v2 | 2/3 | 3/3 |
+| All unique cases | 11/13 | 12/13 (92.3%) |
+
+The model declined 127 after the gate allowed it. On 090, a request for the
+user's personal CKYCR identifier, it gave general guidance instead of the
+standard refusal. Outside calibration the system refused 5/6 unsupported
+questions. A relevance score cannot establish whether private information
+is available. No changes were made after observing these results.

@@ -1,6 +1,6 @@
 # Niyam AI
 
-Niyam AI will answer questions about Reserve Bank of India (RBI) regulations
+Niyam AI can answer questions about Reserve Bank of India (RBI) regulations
 and cite the specific paragraphs that support each answer.
 
 ## Getting started
@@ -49,18 +49,31 @@ excluded from retrieval while remaining available in the index.
 ## Ask the LangGraph agent
 
 Start Ollama (the desktop app or `ollama serve`). Install the local model once
-with `ollama pull llama3` if absent from `ollama list`. After building the index,
+with `ollama pull qwen2.5:14b` if absent from `ollama list`. After building the index,
 run this from the project root.
 
 ```sh
-uv run python -m niyam.agent "What is the new repo rate?"
+unset NIYAM_MODEL  # use the v1.0 default
+uv run --locked python -m niyam.agent "How long must PPI issuers retain their transaction logs?"
 ```
 
 Set `NIYAM_MODEL` in your shell to use another installed Ollama model with
-structured output. No hosted API key is needed. The agent sends the question
-and excerpts to Ollama on localhost. It retrieves five hits and can try one
-alternative search when the model reports insufficient evidence. It returns
-one concise answer with an excerpt and source link or abstains.
+structured output. No hosted API key is needed. Qwen 2.5 14B used about
+10 GB of memory on the release machine. CLI and MCP use the same defaults.
+
+The agent retrieves five passages. Direct circular status lookup can answer
+without generation. Before each Ollama call, including one possible retry,
+the agent computes `top - 0.7 * (top - fifth)` from reranker logits. Below
+`-1.53` it returns the standard refusal with no citations. Empty retrieval
+also refuses. With fewer than five results the gate uses only the top score.
+The diagnostic `--no-rerank` option disables this gate because fusion scores
+use a different scale. Allowed questions and excerpts go to Ollama on localhost.
+The agent can return multiple claims with separate citations.
+
+The gate can refuse answerable questions. See the [release evaluation](eval/ablation.md#final-system)
+for measured errors. Reproduce calibration on saved dev scores with
+`uv run --locked python scripts/sweep_gate.py`. Add `--collect` to refresh
+scores from the current index using dev.csv alone.
 
 The local snapshot can be out of date. Source dates are listing dates.
 Citation checks cover IDs, quoted text, numeric values and selected rate names.
@@ -80,10 +93,10 @@ From the project root with the snapshot index present, rescore the saved
 uv run --group eval python scripts/evaluate.py --questions eval/questions_20.csv --replay eval/baseline.jsonl
 ```
 
-For a fresh run, start Ollama with the Step 3 model available and run
+For a fresh dev run, start Ollama with the release model available and run
 
 ```sh
-uv run --group eval python scripts/evaluate.py
+uv run --locked --group eval python scripts/evaluate.py --questions eval/dev.csv
 uv run --group eval python -m unittest discover -s tests -v
 ```
 
