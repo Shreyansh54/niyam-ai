@@ -3,7 +3,7 @@ from unittest.mock import Mock, call
 
 from niyam.agent import ABSTAIN, Claim, Draft, build_agent
 
-HIT = {"chunk_id": "1:2", "text": "The test limit is 25 units.", "source_url": "local"}
+HIT = {"score": 3.0, "chunk_id": "1:2", "text": "The test limit is 25 units.", "source_url": "local"}
 CLAIM = Claim(sentence="The limit is 25 units.", chunk_id="1:2", quote=HIT["text"])
 
 
@@ -70,3 +70,27 @@ class AgentTests(unittest.TestCase):
                               CLAIM.model_copy(update={"chunk_id": "1:3"})])
         result = build_agent(lambda _: [HIT, other], Mock(return_value=draft)).invoke({"question": "Both?"})
         self.assertEqual(result["answer"], ABSTAIN)
+
+    def test_gate_refuses_before_generation(self) -> None:
+        model = Mock()
+        hits = [dict(HIT, score=2.75)] * 4 + [dict(HIT, score=-3.49)]
+        result = build_agent(lambda _: hits, model).invoke({"question": "Unknown?"})
+        model.assert_not_called()
+        self.assertEqual(result["answer"], ABSTAIN)
+        self.assertTrue(result["gate_blocked"])
+        self.assertEqual(result["attempts"], 1)
+        self.assertFalse(result["citations"])
+
+    def test_gate_applies_on_retry(self) -> None:
+        model = Mock(return_value=Draft(claims=[], retry="try again"))
+        retrieve = Mock(side_effect=[[HIT], [dict(HIT, score=-8)]])
+        result = build_agent(retrieve, model).invoke({"question": "Limit?"})
+        self.assertEqual(model.call_count, 1)
+        self.assertEqual(result["answer"], ABSTAIN)
+        self.assertTrue(result["gate_blocked"])
+
+    def test_gate_boundary_and_missing_evidence(self) -> None:
+        from niyam.gate import THRESHOLD, allow_generation
+        self.assertTrue(allow_generation([dict(HIT, score=THRESHOLD)] * 5))
+        self.assertFalse(allow_generation([dict(HIT, score=THRESHOLD - .01)] * 5))
+        self.assertFalse(allow_generation([]))

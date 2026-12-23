@@ -18,7 +18,7 @@ from ragas.embeddings.base import BaseRagasEmbedding
 from ragas.metrics import IDBasedContextPrecision, IDBasedContextRecall
 from ragas.metrics.collections import SemanticSimilarity
 
-from niyam.agent import ABSTAIN, build_agent, retrieve_with_context
+from niyam.agent import ABSTAIN, DEFAULT_MODEL, build_agent, retrieve_with_context
 from niyam.embeddings import Encoder
 from niyam.search import Search, OUT
 
@@ -106,9 +106,10 @@ def predict(search: Search, cases: list[dict], output: Path) -> list[dict]:
             row = dict(
                 id=case["id"], question=case["question"], answer=state["answer"],
                 hits=hits, retrieval=list(trace), seconds=elapsed,
+                gate_blocked=state.get("gate_blocked", False),
                 pre_rerank=[h["chunk_id"] for h in candidates],
                 citations=[c["chunk_id"] for c in state["citations"]],
-                attempts=state["attempts"], model=os.getenv("NIYAM_MODEL", "llama3"),
+                attempts=state["attempts"], model=os.getenv("NIYAM_MODEL", DEFAULT_MODEL),
             )
             predictions.append(row)
             print(json.dumps(row, ensure_ascii=False), file=stream, flush=True)
